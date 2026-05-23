@@ -1,0 +1,674 @@
+{
+  "name": "AI Lead Generation & Multi-Platform Communication Hub",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "linkedin-lead",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "1a2b3c4d-0001-0001-0001-000000000001",
+      "name": "LinkedIn Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [240, 180],
+      "webhookId": "linkedin-lead-webhook"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "instagram-lead",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "1a2b3c4d-0002-0002-0002-000000000002",
+      "name": "Instagram Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [240, 320],
+      "webhookId": "instagram-lead-webhook"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "twitter-lead",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "1a2b3c4d-0003-0003-0003-000000000003",
+      "name": "Twitter/X Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [240, 460],
+      "webhookId": "twitter-lead-webhook"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "webform-lead",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "1a2b3c4d-0004-0004-0004-000000000004",
+      "name": "Web Form Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [240, 600],
+      "webhookId": "webform-lead-webhook"
+    },
+    {
+      "parameters": {
+        "mode": "multiplex",
+        "clashHandling": {
+          "values": {
+            "resolveClash": "addSuffix"
+          }
+        }
+      },
+      "id": "1a2b3c4d-0005-0005-0005-000000000005",
+      "name": "Merge All Sources",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 2,
+      "position": [500, 390]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "field-001",
+              "name": "lead_source",
+              "value": "={{ $json.source || $json.platform || $json.channel || 'web_form' }}",
+              "type": "string"
+            },
+            {
+              "id": "field-002",
+              "name": "lead_name",
+              "value": "={{ $json.name || $json.full_name || $json.firstName + ' ' + $json.lastName || $json.author_name || 'Unknown' }}",
+              "type": "string"
+            },
+            {
+              "id": "field-003",
+              "name": "lead_email",
+              "value": "={{ $json.email || $json.contact_email || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "field-004",
+              "name": "lead_message",
+              "value": "={{ $json.message || $json.text || $json.body || $json.comment || $json.tweet_text || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "field-005",
+              "name": "lead_company",
+              "value": "={{ $json.company || $json.organization || $json.employer || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "field-006",
+              "name": "lead_title",
+              "value": "={{ $json.title || $json.job_title || $json.position || $json.headline || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "field-007",
+              "name": "lead_followers",
+              "value": "={{ $json.followers_count || $json.connections || 0 }}",
+              "type": "number"
+            },
+            {
+              "id": "field-008",
+              "name": "lead_profile_url",
+              "value": "={{ $json.profile_url || $json.linkedin_url || $json.instagram_url || $json.twitter_url || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "field-009",
+              "name": "received_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            },
+            {
+              "id": "field-010",
+              "name": "raw_payload",
+              "value": "={{ JSON.stringify($json) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1a2b3c4d-0006-0006-0006-000000000006",
+      "name": "Normalize Lead Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3,
+      "position": [720, 390]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            },
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "model",
+              "value": "claude-3-5-sonnet-20241022"
+            },
+            {
+              "name": "max_tokens",
+              "value": "512"
+            },
+            {
+              "name": "system",
+              "value": "You are a B2B lead scoring AI. Analyse the lead's message, job title, company, and engagement signals. Return ONLY a valid JSON object with the following fields: {\"score\": \"HOT\" | \"WARM\" | \"COLD\", \"confidence\": <0-100>, \"intent\": \"<brief intent summary>\", \"reasoning\": \"<one sentence>\", \"priority_action\": \"<recommended next step>\"}. Do not include any explanation outside the JSON."
+            },
+            {
+              "name": "messages",
+              "value": "=[{\"role\": \"user\", \"content\": \"Score this lead:\\n\\nSource: {{ $json.lead_source }}\\nName: {{ $json.lead_name }}\\nJob Title: {{ $json.lead_title }}\\nCompany: {{ $json.lead_company }}\\nFollowers/Connections: {{ $json.lead_followers }}\\nMessage: {{ $json.lead_message }}\\nProfile URL: {{ $json.lead_profile_url }}\\n\\nReturn JSON only.\"}]"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "1a2b3c4d-0007-0007-0007-000000000007",
+      "name": "Claude AI — Lead Scoring",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [960, 390]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parse Claude's response and extract the lead score\nconst item = $input.item.json;\n\nlet claudeText = '';\ntry {\n  claudeText = item.content[0].text;\n} catch (e) {\n  claudeText = '{\"score\":\"COLD\",\"confidence\":0,\"intent\":\"parse error\",\"reasoning\":\"Failed to read Claude response\",\"priority_action\":\"Manual review\"}';\n}\n\nlet scoreData;\ntry {\n  // Extract JSON from response (handle potential markdown code blocks)\n  const jsonMatch = claudeText.match(/\\{[\\s\\S]*\\}/);\n  scoreData = JSON.parse(jsonMatch ? jsonMatch[0] : claudeText);\n} catch (e) {\n  scoreData = {\n    score: 'COLD',\n    confidence: 0,\n    intent: 'parse error',\n    reasoning: 'Could not parse AI scoring response',\n    priority_action: 'Manual review required'\n  };\n}\n\nconst prevData = $('Normalize Lead Data').item.json;\n\nreturn {\n  ...prevData,\n  ai_score: scoreData.score || 'COLD',\n  ai_confidence: scoreData.confidence || 0,\n  ai_intent: scoreData.intent || '',\n  ai_reasoning: scoreData.reasoning || '',\n  ai_priority_action: scoreData.priority_action || '',\n  scored_at: new Date().toISOString()\n};"
+      },
+      "id": "1a2b3c4d-0008-0008-0008-000000000008",
+      "name": "Parse Score & Enrich",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1180, 390]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "rules": [
+            {
+              "outputKey": "hot",
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.ai_score }}",
+                    "rightValue": "HOT",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "warm",
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.ai_score }}",
+                    "rightValue": "WARM",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "cold",
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.ai_score }}",
+                    "rightValue": "COLD",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1a2b3c4d-0009-0009-0009-000000000009",
+      "name": "Route by Score",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 2,
+      "position": [1400, 390]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.lead_email }}",
+        "subject": "={{ '🚀 Quick question about your interest, ' + $json.lead_name.split(' ')[0] }}",
+        "emailType": "html",
+        "message": "=<html>\n<body style=\"font-family: Arial, sans-serif; color: #333; max-width: 600px; margin: 0 auto;\">\n  <p>Hi {{ $json.lead_name.split(' ')[0] }},</p>\n  <p>Thanks for reaching out via <strong>{{ $json.lead_source }}</strong> — I saw your message and wanted to connect straight away.</p>\n  <p>Based on what you shared, I think there's a strong fit here. I'd love to schedule a quick 20-minute call to explore how I can help <strong>{{ $json.lead_company || 'your team' }}</strong> with automation.</p>\n  <p>👉 <a href=\"https://calendly.com/chinmay-raval/discovery-call\" style=\"color: #0066cc;\">Book a time that works for you</a></p>\n  <p>Looking forward to speaking with you,</p>\n  <p><strong>Chinmay Raval</strong><br>Senior AI Automation Engineer<br>LinkedIn: linkedin.com/in/chinmay-raval</p>\n</body>\n</html>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "1a2b3c4d-0010-0010-0010-000000000010",
+      "name": "Send HOT Reply — Outlook",
+      "type": "n8n-nodes-base.microsoftOutlook",
+      "typeVersion": 2,
+      "position": [1640, 180]
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "from": "={{ $env.TWILIO_PHONE_NUMBER }}",
+        "to": "={{ $env.SALES_ALERT_PHONE }}",
+        "message": "=🔥 HOT LEAD ALERT!\n\nName: {{ $json.lead_name }}\nSource: {{ $json.lead_source }}\nTitle: {{ $json.lead_title }}\nCompany: {{ $json.lead_company }}\nScore Confidence: {{ $json.ai_confidence }}%\n\nMessage: {{ $json.lead_message.substring(0, 120) }}...\n\nAI Action: {{ $json.ai_priority_action }}\nProfile: {{ $json.lead_profile_url }}"
+      },
+      "id": "1a2b3c4d-0011-0011-0011-000000000011",
+      "name": "SMS Alert — Twilio",
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [1640, 320]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $env.GOOGLE_SHEET_ID }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Hot Leads",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {
+            "Timestamp": "={{ $json.received_at }}",
+            "Score": "={{ $json.ai_score }}",
+            "Confidence": "={{ $json.ai_confidence }}",
+            "Source": "={{ $json.lead_source }}",
+            "Name": "={{ $json.lead_name }}",
+            "Email": "={{ $json.lead_email }}",
+            "Company": "={{ $json.lead_company }}",
+            "Title": "={{ $json.lead_title }}",
+            "Message": "={{ $json.lead_message }}",
+            "AI Intent": "={{ $json.ai_intent }}",
+            "AI Reasoning": "={{ $json.ai_reasoning }}",
+            "Recommended Action": "={{ $json.ai_priority_action }}",
+            "Profile URL": "={{ $json.lead_profile_url }}"
+          },
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "1a2b3c4d-0012-0012-0012-000000000012",
+      "name": "Log HOT Lead — Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [1640, 460]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "nurture-001",
+              "name": "nurture_sequence",
+              "value": "={{ $json.ai_score === 'WARM' ? 'sequence_a_warm' : 'sequence_b_cold' }}",
+              "type": "string"
+            },
+            {
+              "id": "nurture-002",
+              "name": "follow_up_delay_hours",
+              "value": "={{ $json.ai_score === 'WARM' ? 24 : 72 }}",
+              "type": "number"
+            },
+            {
+              "id": "nurture-003",
+              "name": "crm_tag",
+              "value": "={{ $json.ai_score + '_' + $json.lead_source.toUpperCase() + '_' + $now.format('YYYY-MM') }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1a2b3c4d-0013-0013-0013-000000000013",
+      "name": "Prepare Nurture Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3,
+      "position": [1640, 600]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.lead_email }}",
+        "subject": "=Helpful resources for {{ $json.lead_company || 'your team' }}",
+        "emailType": "html",
+        "message": "=<html>\n<body style=\"font-family: Arial, sans-serif; color: #333; max-width: 600px; margin: 0 auto;\">\n  <p>Hi {{ $json.lead_name.split(' ')[0] || 'there' }},</p>\n  <p>Thanks for connecting on <strong>{{ $json.lead_source }}</strong>.</p>\n  <p>I work with teams to streamline workflows and build AI-powered automation systems. Here are a few resources that might be useful:</p>\n  <ul>\n    <li>📘 <a href=\"https://github.com/chinmay6497\">My automation projects on GitHub</a></li>\n    <li>🔗 <a href=\"https://www.linkedin.com/in/chinmay-raval\">Connect on LinkedIn</a></li>\n  </ul>\n  <p>If you'd ever like to explore what automation could look like for your workflow, feel free to grab time on my calendar:</p>\n  <p>👉 <a href=\"https://calendly.com/chinmay-raval/discovery-call\">Book a 20-min discovery call</a></p>\n  <p>Best,<br><strong>Chinmay Raval</strong><br>Senior AI Automation Engineer</p>\n</body>\n</html>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "1a2b3c4d-0014-0014-0014-000000000014",
+      "name": "Send Nurture Email — Outlook",
+      "type": "n8n-nodes-base.microsoftOutlook",
+      "typeVersion": 2,
+      "position": [1880, 580]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $env.GOOGLE_SHEET_ID }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Nurture Pipeline",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {
+            "Timestamp": "={{ $json.received_at }}",
+            "Score": "={{ $json.ai_score }}",
+            "Confidence": "={{ $json.ai_confidence }}",
+            "Source": "={{ $json.lead_source }}",
+            "Name": "={{ $json.lead_name }}",
+            "Email": "={{ $json.lead_email }}",
+            "Company": "={{ $json.lead_company }}",
+            "Title": "={{ $json.lead_title }}",
+            "Message": "={{ $json.lead_message }}",
+            "AI Intent": "={{ $json.ai_intent }}",
+            "Nurture Sequence": "={{ $json.nurture_sequence }}",
+            "Follow-up Delay (hrs)": "={{ $json.follow_up_delay_hours }}",
+            "CRM Tag": "={{ $json.crm_tag }}",
+            "Profile URL": "={{ $json.lead_profile_url }}"
+          },
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "1a2b3c4d-0015-0015-0015-000000000015",
+      "name": "Log Nurture Lead — Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [1880, 720]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SLACK_WEBHOOK_URL }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"blocks\": [\n    {\n      \"type\": \"header\",\n      \"text\": {\n        \"type\": \"plain_text\",\n        \"text\": \"{{ $json.ai_score === 'HOT' ? '🔥' : $json.ai_score === 'WARM' ? '🟡' : '🔵' }} New Lead: {{ $json.ai_score }} — {{ $json.lead_name }}\"\n      }\n    },\n    {\n      \"type\": \"section\",\n      \"fields\": [\n        { \"type\": \"mrkdwn\", \"text\": \"*Source:*\\n{{ $json.lead_source }}\" },\n        { \"type\": \"mrkdwn\", \"text\": \"*Score:*\\n{{ $json.ai_score }} ({{ $json.ai_confidence }}%)\" },\n        { \"type\": \"mrkdwn\", \"text\": \"*Company:*\\n{{ $json.lead_company || 'N/A' }}\" },\n        { \"type\": \"mrkdwn\", \"text\": \"*Title:*\\n{{ $json.lead_title || 'N/A' }}\" }\n      ]\n    },\n    {\n      \"type\": \"section\",\n      \"text\": {\n        \"type\": \"mrkdwn\",\n        \"text\": \"*Message:*\\n{{ $json.lead_message.substring(0, 200) }}\"\n      }\n    },\n    {\n      \"type\": \"section\",\n      \"text\": {\n        \"type\": \"mrkdwn\",\n        \"text\": \"*AI Reasoning:*\\n{{ $json.ai_reasoning }}\\n*Recommended Action:* {{ $json.ai_priority_action }}\"\n      }\n    }\n  ]\n}",
+        "options": {}
+      },
+      "id": "1a2b3c4d-0016-0016-0016-000000000016",
+      "name": "Slack Notification — All Leads",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [1880, 390]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={ \"status\": \"received\", \"lead_id\": \"{{ $json.lead_name.replace(' ', '_').toLowerCase() }}_{{ $now.format('YYYYMMDDHHmmss') }}\", \"message\": \"Lead received and scored successfully\" }",
+        "options": {}
+      },
+      "id": "1a2b3c4d-0017-0017-0017-000000000017",
+      "name": "Webhook Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1180, 620]
+    }
+  ],
+  "connections": {
+    "LinkedIn Webhook": {
+      "main": [
+        [
+          {
+            "node": "Merge All Sources",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Instagram Webhook": {
+      "main": [
+        [
+          {
+            "node": "Merge All Sources",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Twitter/X Webhook": {
+      "main": [
+        [
+          {
+            "node": "Merge All Sources",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Web Form Webhook": {
+      "main": [
+        [
+          {
+            "node": "Merge All Sources",
+            "type": "main",
+            "index": 3
+          }
+        ]
+      ]
+    },
+    "Merge All Sources": {
+      "main": [
+        [
+          {
+            "node": "Normalize Lead Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Lead Data": {
+      "main": [
+        [
+          {
+            "node": "Claude AI — Lead Scoring",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Webhook Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude AI — Lead Scoring": {
+      "main": [
+        [
+          {
+            "node": "Parse Score & Enrich",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Score & Enrich": {
+      "main": [
+        [
+          {
+            "node": "Route by Score",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by Score": {
+      "main": [
+        [
+          {
+            "node": "Send HOT Reply — Outlook",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "SMS Alert — Twilio",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Log HOT Lead — Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Nurture Data",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Nurture Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send HOT Reply — Outlook": {
+      "main": [
+        [
+          {
+            "node": "Slack Notification — All Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Nurture Data": {
+      "main": [
+        [
+          {
+            "node": "Send Nurture Email — Outlook",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Log Nurture Lead — Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Nurture Email — Outlook": {
+      "main": [
+        [
+          {
+            "node": "Slack Notification — All Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "",
+    "timezone": "America/New_York"
+  },
+  "staticData": null,
+  "tags": [
+    {
+      "createdAt": "2022-01-15T00:00:00.000Z",
+      "updatedAt": "2022-05-20T00:00:00.000Z",
+      "id": "tag-001",
+      "name": "lead-generation"
+    },
+    {
+      "createdAt": "2022-01-15T00:00:00.000Z",
+      "updatedAt": "2022-05-20T00:00:00.000Z",
+      "id": "tag-002",
+      "name": "ai-automation"
+    },
+    {
+      "createdAt": "2022-01-15T00:00:00.000Z",
+      "updatedAt": "2022-05-20T00:00:00.000Z",
+      "id": "tag-003",
+      "name": "multi-channel"
+    }
+  ],
+  "triggerCount": 4,
+  "updatedAt": "2022-05-20T00:00:00.000Z",
+  "versionId": "v1.4.2"
+}

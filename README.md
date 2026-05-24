@@ -140,8 +140,7 @@ ai-social-lead-automation/
 ├── README.md                  # This file
 ├── architecture_diagram.png   # System architecture
 ├── .env.example               # Environment variables template
-└── docs/
-    └── setup_guide.md         # Detailed setup walkthrough
+└── setup_guide.md             # Detailed setup walkthrough
 ```
 
 ---
@@ -152,13 +151,3 @@ This repository contains only workflow structure and configuration templates. **
 
 ---
 
-## Author
-
-**Chinmay Raval** — Senior AI Automation Engineer  
-[LinkedIn](https://www.linkedin.com/in/chinmay-raval) · [Email](mailto:ravalchinmay6497@gmail.com)
-
----
-
-## License
-
-MIT License — feel free to adapt for your own automation needs.
